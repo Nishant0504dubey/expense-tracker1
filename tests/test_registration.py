@@ -40,7 +40,7 @@ def test_valid_registration(client):
     before = user_count()
     resp = post(client)
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/login")
+    assert resp.headers["Location"].endswith("/")
     assert user_count() == before + 1
     row = db.get_user_by_email("asha@example.com")
     assert row["password_hash"] != "secret123"
@@ -92,3 +92,11 @@ def test_form_values_kept_but_not_password(client):
     assert b'value="Asha"' in resp.data
     assert b'value="asha@example.com"' in resp.data
     assert b"short" not in resp.data.replace(b"Password must be", b"")
+
+
+def test_registration_signs_user_in_and_lands_on_home(client):
+    resp = post(client)
+    assert resp.status_code == 302
+    page = client.get(resp.headers["Location"])
+    assert page.status_code == 200
+    assert b"Asha" in page.data and b"Sign out" in page.data
