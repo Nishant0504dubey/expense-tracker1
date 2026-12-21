@@ -4,11 +4,26 @@ import sqlite3
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    create_user,
+    get_category_totals,
+    get_db,
+    get_expense_summary,
+    get_recent_expenses,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 # The fallback is for local development only; set SECRET_KEY in any real deployment.
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
+
+@app.template_filter("rupees")
+def rupees(value):
+    return "\u20b9{:,.2f}".format(value or 0)
+
 
 with app.app_context():
     init_db()
@@ -53,13 +68,13 @@ def register():
     session.clear()
     session["user_id"] = user_id
     session["user_name"] = name
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("user_id"):
-        return redirect(url_for("landing"))
+        return redirect(url_for("profile"))
 
     if request.method == "GET":
         return render_template("login.html")
@@ -76,7 +91,7 @@ def login():
     session.clear()
     session["user_id"] = user["id"]
     session["user_name"] = user["name"]
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/terms")
@@ -101,7 +116,33 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    return "Profile page — coming in Step 4"
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    summary = get_expense_summary(user_id)
+    categories = [
+        {
+            "category": row["category"],
+            "total": row["total"],
+            "percent": round(row["total"] / summary["total"] * 100)
+            if summary["total"]
+            else 0,
+        }
+        for row in get_category_totals(user_id)
+    ]
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=summary,
+        categories=categories,
+        recent=get_recent_expenses(user_id),
+    )
 
 
 @app.route("/expenses/add")

@@ -40,7 +40,7 @@ def test_valid_registration(client):
     before = user_count()
     resp = post(client)
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.headers["Location"].endswith("/profile")
     assert user_count() == before + 1
     row = db.get_user_by_email("asha@example.com")
     assert row["password_hash"] != "secret123"

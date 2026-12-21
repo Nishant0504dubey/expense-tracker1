@@ -26,7 +26,7 @@ def test_get_login(client):
 def test_demo_login(client):
     resp = login(client)
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.headers["Location"].endswith("/profile")
     with client.session_transaction() as sess:
         assert sess["user_id"] == db.get_user_by_email("demo@spendly.com")["id"]
 
@@ -88,4 +88,4 @@ def test_login_page_redirects_when_signed_in(client):
     login(client)
     resp = client.get("/login")
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.headers["Location"].endswith("/profile")
